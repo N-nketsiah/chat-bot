@@ -133,3 +133,4 @@ dist
 .venv/
 app.db
 uploads/
+.env
