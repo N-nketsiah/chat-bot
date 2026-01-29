@@ -171,7 +171,7 @@ def update_chat(
     return chat
 
 
-def build_openai_input(chat: Chat, message: str, file_texts: List[str]) -> list:
+def build_llm_input(chat: Chat, message: str, file_texts: List[str]) -> list:
     messages = [{"role": "system", "content": "You are a helpful assistant."}]
     for item in chat.messages:
         messages.append({"role": item.role, "content": item.content})
@@ -180,6 +180,7 @@ def build_openai_input(chat: Chat, message: str, file_texts: List[str]) -> list:
         messages.append({"role": "user", "content": f"Attached files:\n{file_blob}"})
     messages.append({"role": "user", "content": message})
     return messages
+
 
 
 def get_file_texts(db: Session, user_id: int, file_ids: Optional[List[int]]) -> List[str]:
