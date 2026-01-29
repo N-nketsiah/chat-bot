@@ -1,82 +1,63 @@
-import json
-import requests
-from app.settings import settings
-from app.openai_client import get_client
+import os
+from groq import Groq
+from typing import List, Dict
+
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+SYSTEM_PROMPT = "You are a helpful AI assistant."
 
 
-def _ollama_messages(input_messages: list) -> list:
-    messages = []
+def create_chat_completion(input_messages: List[Dict]) -> str:
+    """
+    Non-streaming chat completion using Groq
+    """
+    messages = _normalize_messages(input_messages)
+
+    completion = client.chat.completions.create(
+        model="llama3-8b-8192",
+        messages=messages,
+        temperature=0.7,
+        max_tokens=512,
+    )
+
+    return completion.choices[0].message.content or ""
+
+
+    """
+    Streaming chat completion using Groq
+    """
+    messages = _normalize_messages(input_messages)
+
+    stream = client.chat.completions.create(
+        model="llama3-8b-8192",
+        messages=messages,
+        temperature=0.7,
+        max_tokens=512,
+        stream=True,
+    )
+
+    for chunk in stream:
+        if chunk.choices and chunk.choices[0].delta:
+            delta = chunk.choices[0].delta.content
+            if delta:
+                yield delta
+
+
+def _normalize_messages(input_messages: List[Dict]) -> List[Dict]:
+    """
+    Ensures messages are in OpenAI/Groq-compatible format
+    """
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+
     for msg in input_messages:
-        role = msg.get("role")
-        if role == "system":
-            role = "system"
-        elif role == "assistant":
-            role = "assistant"
-        else:
+        role = msg.get("role", "user")
+        if role not in ("system", "assistant", "user"):
             role = "user"
-        messages.append({"role": role, "content": msg.get("content", "")})
+        messages.append(
+            {
+                "role": role,
+                "content": msg.get("content", ""),
+            }
+        )
+
     return messages
-
-
-def create_chat_completion(input_messages: list) -> str:
-    if settings.llm_provider == "ollama":
-        payload = {
-            "model": settings.ollama_model,
-            "messages": _ollama_messages(input_messages),
-            "stream": False,
-        }
-        resp = requests.post(f"{settings.ollama_url}/api/chat", json=payload, timeout=120)
-        resp.raise_for_status()
-        data = resp.json()
-        return data.get("message", {}).get("content", "")
-
-    client = get_client()
-    if hasattr(client, "responses"):
-        response = client.responses.create(model=settings.openai_model, input=input_messages)
-        return response.output_text or ""
-
-    response = client.chat.completions.create(model=settings.openai_model, messages=input_messages)
-    return response.choices[0].message.content or ""
-
-
-def stream_chat_completion(input_messages: list):
-    if settings.llm_provider == "ollama":
-        payload = {
-            "model": settings.ollama_model,
-            "messages": _ollama_messages(input_messages),
-            "stream": True,
-        }
-        with requests.post(
-            f"{settings.ollama_url}/api/chat", json=payload, stream=True, timeout=300
-        ) as resp:
-            resp.raise_for_status()
-            for line in resp.iter_lines():
-                if not line:
-                    continue
-                data = line.decode("utf-8")
-                try:
-                    chunk = json.loads(data)
-                except Exception:
-                    continue
-                if chunk.get("done"):
-                    break
-                delta = chunk.get("message", {}).get("content")
-                if delta:
-                    yield delta
-        return
-
-    client = get_client()
-    if hasattr(client, "responses"):
-        stream = client.responses.create(model=settings.openai_model, input=input_messages, stream=True)
-        for event in stream:
-            if event.type == "response.output_text.delta":
-                yield event.delta or ""
-            elif event.type == "response.completed":
-                break
-        return
-
-    stream = client.chat.completions.create(model=settings.openai_model, messages=input_messages, stream=True)
-    for event in stream:
-        delta = event.choices[0].delta.content if event.choices else None
-        if delta:
-            yield delta
