@@ -27,6 +27,7 @@ from app.schemas import (
 )
 from app.settings import settings
 from app.storage import save_upload, ensure_upload_dir
+import os
 
 limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="chatBot", version="0.2.0")
@@ -42,7 +43,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+static_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static")
+app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 
 @app.exception_handler(RateLimitExceeded)
@@ -217,7 +219,7 @@ def send_message(
     db.refresh(user_msg)
 
     file_texts = get_file_texts(db, 1, payload.file_ids)
-    input_messages = build_openai_input(chat, payload.message, file_texts)
+    input_messages = build_llm_input(chat, payload.message, file_texts)
 
     assistant_text = create_chat_completion(input_messages)
 
@@ -247,7 +249,7 @@ def stream_message(
     db.commit()
 
     file_texts = get_file_texts(db, 1, payload.file_ids)
-    input_messages = build_openai_input(chat, payload.message, file_texts)
+    input_messages = build_llm_input(chat, payload.message, file_texts)
     
     def event_stream() -> Generator[str, None, None]:
         assistant_chunks: list[str] = []

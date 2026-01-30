@@ -14,7 +14,7 @@ def create_chat_completion(input_messages: List[Dict]) -> str:
     messages = _normalize_messages(input_messages)
 
     completion = client.chat.completions.create(
-        model="llama3-8b-8192",
+        model="llama-3.3-70b-versatile",
         messages=messages,
         temperature=0.7,
         max_tokens=512,
@@ -23,13 +23,14 @@ def create_chat_completion(input_messages: List[Dict]) -> str:
     return completion.choices[0].message.content or ""
 
 
+def stream_chat_completion(input_messages: List[Dict]):
     """
     Streaming chat completion using Groq
     """
     messages = _normalize_messages(input_messages)
 
     stream = client.chat.completions.create(
-        model="llama3-8b-8192",
+        model="llama-3.3-70b-versatile",
         messages=messages,
         temperature=0.7,
         max_tokens=512,
@@ -45,7 +46,7 @@ def create_chat_completion(input_messages: List[Dict]) -> str:
 
 def _normalize_messages(input_messages: List[Dict]) -> List[Dict]:
     """
-    Ensures messages are in OpenAI/Groq-compatible format
+    Ensures messages are in Groq-compatible format
     """
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
 
